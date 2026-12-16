@@ -64,6 +64,18 @@ body {
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 0.25rem);
 }
+/* Feel like a native app when launched from the home screen */
+@media (display-mode: standalone) {
+  html, body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a, nav {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
 .pt-safe {
   padding-top: max(env(safe-area-inset-top), 0.25rem);
 }

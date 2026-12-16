@@ -108,7 +108,7 @@ export function AppLayout() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-background/95 px-4 py-3 backdrop-blur md:hidden pt-safe">
+      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-line bg-background/95 px-4 pb-3 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] backdrop-blur md:hidden">
         <button onClick={() => setWsOpen(true)} className="flex min-w-0 items-center gap-2.5 text-left">
           <WorkspaceLogo
             name={workspace?.workspace.name ?? "EVOLV"}

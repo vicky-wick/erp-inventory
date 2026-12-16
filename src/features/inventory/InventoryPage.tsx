@@ -11,6 +11,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { EmptyState, NoResults, ErrorState } from "@/components/ui/states";
 import { Plus, Search, SlidersHorizontal, Package } from "lucide-react";
 import { cn } from "@/components/ui/button";
+import { CategoryChips } from "@/components/ui/category-chips";
 import type { Product, Category } from "@/types";
 
 const SORTS = [
@@ -84,7 +85,10 @@ export default function InventoryPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-xl font-bold">Inventory</h1>
+        <div>
+          <h1 className="font-display text-xl font-bold">Inventory</h1>
+          {data && <p className="text-2xs text-muted-foreground">{data.products.length}{data.has_more ? "+" : ""} products{categoryFilter && categories ? ` in ${categories.categories.find((c) => c.id === categoryFilter)?.name ?? "category"}` : ""}</p>}
+        </div>
         <Button size="sm" onClick={() => navigate("/app/inventory/new")}>
           <Plus size={16} /> Add
         </Button>
@@ -117,6 +121,12 @@ export default function InventoryPage() {
         </button>
       </div>
 
+      <CategoryChips
+        categories={categories?.categories}
+        value={categoryFilter}
+        onChange={(id) => setFilter("category", id)}
+      />
+
       {isLoading ? (
         <div className="space-y-2.5">
           {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-20" />)}
@@ -144,7 +154,7 @@ export default function InventoryPage() {
             <li key={p.id}>
               <Link
                 to={`/app/inventory/${p.id}`}
-                className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 shadow-xs transition-all hover:shadow-sm active:scale-[0.995]"
+                className="flex items-center gap-3 rounded-lg border border-line bg-surface p-3 shadow-xs transition-all hover:-translate-y-px hover:border-accent/40 hover:shadow-sm active:scale-[0.995]"
               >
                 {p.image_url ? (
                   <img src={p.image_url} alt="" className="h-14 w-14 shrink-0 rounded-md border border-line object-cover" />
@@ -158,9 +168,15 @@ export default function InventoryPage() {
                     <p className="truncate text-sm font-semibold">{p.name}</p>
                     <p className="tabular shrink-0 text-sm font-bold">{formatMoney(p.selling_price, currency)}</p>
                   </div>
-                  <p className="mt-0.5 truncate text-2xs text-muted-foreground">
-                    {p.sku}{p.category_name ? ` · ${p.category_name}` : ""}
-                  </p>
+                  <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
+                    <span className="tabular truncate text-2xs text-muted-foreground">{p.sku}</span>
+                    {p.category_name && (
+                      <span className="shrink-0 rounded-full bg-background-2 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{p.category_name}</span>
+                    )}
+                    {p.has_variants && (
+                      <span className="shrink-0 rounded-full bg-champagne-light/50 px-2 py-0.5 text-[10px] font-medium text-accent">Variants</span>
+                    )}
+                  </div>
                   <div className="mt-1.5 flex items-center justify-between">
                     <span className="tabular text-xs text-muted-foreground">
                       <span className="font-semibold text-foreground">{p.stock_qty}</span> in stock

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea, Field } from "@/components/ui/input";
 import { Card, CardBody } from "@/components/ui/card";
 import { Sheet } from "@/components/ui/sheet";
-import { Plus, Trash2, ChevronDown } from "lucide-react";
+import { Plus, Trash2, ChevronDown, Check, X } from "lucide-react";
 import { cn } from "@/components/ui/button";
 import type { AttributeDef, Category, Supplier, WorkspaceFull } from "@/types";
 
@@ -37,6 +37,19 @@ export default function ProductNewPage() {
   const [attributeValues, setAttributeValues] = useState<Record<string, string | boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [autoSkuRequested, setAutoSkuRequested] = useState(false);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+
+  const createCategory = useMutation({
+    mutationFn: (catName: string) => post<{ category: Category }>(`/workspaces/${wid}/categories`, { name: catName }),
+    onSuccess: (d) => {
+      void qc.invalidateQueries({ queryKey: ["categories", wid] });
+      setCategoryId(d.category.id);
+      setNewCatName("");
+      setNewCatOpen(false);
+    },
+    onError: (e: Error) => setError(e.message),
+  });
 
   const { data: settingsData } = useQuery({
     queryKey: ["workspace", wid],
@@ -91,9 +104,11 @@ export default function ProductNewPage() {
         .filter((a) => attributeValues[a.key] !== undefined && attributeValues[a.key] !== "")
         .map((a) => ({ attribute_id: a.id, value: attributeValues[a.key] }));
       if (attrList.length) payload.attributes = attrList;
-      if (variants.length && variants.every((v) => v.name.trim() && v.sku.trim())) {
-        payload.variants = variants.map((v) => ({
-          sku: v.sku, name: v.name,
+      const filled = variants.filter((v) => v.name.trim());
+      if (filled.length) {
+        payload.stock_qty = 0;
+        payload.variants = filled.map((v) => ({
+          sku: v.sku.trim() || null, name: v.name.trim(),
           stock_qty: parseInt(v.stock_qty || "0", 10),
           price_override: v.price ? parseMoneyToPaise(v.price) : null,
         }));
@@ -104,7 +119,9 @@ export default function ProductNewPage() {
       void qc.invalidateQueries();
       navigate(`/app/inventory/${d.product_id}`, { replace: true });
     },
+    onError: (e: Error) => setError(e.message || "Could not save the product"),
   });
+  const variantTotal = variants.reduce((t, v) => t + (parseInt(v.stock_qty || "0", 10) || 0), 0);
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
@@ -112,8 +129,8 @@ export default function ProductNewPage() {
     if (!name.trim()) return setError("Product name is required");
     if (!sku.trim()) return setError("SKU is required");
     if (!sellingPrice || parseMoneyToPaise(sellingPrice) <= 0) return setError("Enter a selling price");
-    if (variants.length > 0 && variants.some((v) => !v.name.trim() || !v.sku.trim())) {
-      return setError("Every variant needs a name and SKU");
+    if (variants.length > 0 && variants.some((v) => !v.name.trim())) {
+      return setError("Every variant needs a name (e.g. Red / Large)");
     }
     save.mutate();
   }
@@ -121,7 +138,10 @@ export default function ProductNewPage() {
   return (
     <form onSubmit={onSubmit} className="space-y-4 pb-20">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-xl font-bold">Add product</h1>
+        <div>
+          <h1 className="font-display text-xl font-bold">Add product</h1>
+          <p className="text-2xs text-muted-foreground">Only name and price are required — everything else is optional.</p>
+        </div>
         <button type="button" onClick={() => navigate(-1)} className="text-sm text-muted-foreground hover:text-foreground">
           Cancel
         </button>
@@ -132,6 +152,54 @@ export default function ProductNewPage() {
           <Field label="Product name">
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Black Aviator Sunglasses" autoFocus />
           </Field>
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <span className="text-sm font-medium">Category</span>
+              {!newCatOpen && (
+                <button type="button" onClick={() => setNewCatOpen(true)} className="flex items-center gap-1 text-2xs font-semibold text-accent">
+                  <Plus size={12} /> New category
+                </button>
+              )}
+            </div>
+            {newCatOpen ? (
+              <div className="flex gap-2">
+                <Input
+                  autoFocus value={newCatName} onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="e.g. Sunglasses"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") { e.preventDefault(); if (newCatName.trim()) createCategory.mutate(newCatName.trim()); }
+                  }}
+                />
+                <Button type="button" className="h-11 w-11 shrink-0 px-0" loading={createCategory.isPending}
+                  onClick={() => newCatName.trim() && createCategory.mutate(newCatName.trim())} aria-label="Save category">
+                  <Check size={16} />
+                </Button>
+                <Button type="button" variant="secondary" className="h-11 w-11 shrink-0 px-0"
+                  onClick={() => { setNewCatOpen(false); setNewCatName(""); }} aria-label="Cancel">
+                  <X size={16} />
+                </Button>
+              </div>
+            ) : (catData?.categories.length ?? 0) === 0 ? (
+              <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-2xs text-muted-foreground">
+                No categories yet — create one to group products in Inventory and Sales.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {catData?.categories.map((c) => (
+                  <button
+                    key={c.id} type="button"
+                    onClick={() => setCategoryId((cur) => (cur === c.id ? "" : c.id))}
+                    className={cn(
+                      "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                      categoryId === c.id ? "border-accent bg-accent text-white shadow-xs" : "border-line bg-surface hover:border-accent/50"
+                    )}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="SKU" hint={autoSku ? "Auto-generated" : undefined}>
               <Input
@@ -148,9 +216,9 @@ export default function ProductNewPage() {
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Stock quantity" hint={variants.length > 0 ? "Managed by variants" : undefined}>
+            <Field label="Stock quantity" hint={variants.length > 0 ? "Sum of variants" : undefined}>
               <Input
-                inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))}
+                inputMode="numeric" value={variants.length > 0 ? String(variantTotal) : stock} onChange={(e) => setStock(e.target.value.replace(/\D/g, ""))}
                 disabled={variants.length > 0} className="tabular"
               />
             </Field>
@@ -177,13 +245,19 @@ export default function ProductNewPage() {
           {variantsOpen && (
             <div className="space-y-3 border-t border-line px-4 pb-4 pt-3">
               <p className="text-2xs text-muted-foreground">
-                Add colour, size or style options. Each variant tracks its own stock.
+                Add colour, size or style options. Each variant tracks its own stock. Leave SKU blank to auto-generate a random one.
               </p>
+              {variants.length > 0 && (
+                <div className="grid grid-cols-[1fr_1fr_70px_80px_36px] gap-2 text-2xs font-medium text-muted-foreground">
+                  <span>Name</span><span>SKU</span><span>Qty</span><span>Price</span><span />
+                </div>
+              )}
               {variants.map((v, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr_80px_36px] gap-2">
-                  <Input value={v.name} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Name" className="h-10" />
-                  <Input value={v.sku} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, sku: e.target.value.toUpperCase() } : x)))} placeholder="SKU" className="h-10 tabular" />
-                  <Input inputMode="numeric" value={v.stock_qty} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, stock_qty: e.target.value.replace(/\D/g, "") } : x)))} placeholder="Qty" className="h-10 tabular" />
+                <div key={i} className="grid grid-cols-[1fr_1fr_70px_80px_36px] gap-2">
+                  <Input value={v.name} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="e.g. Red" className="h-10" />
+                  <Input value={v.sku} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, sku: e.target.value.toUpperCase() } : x)))} placeholder="Auto" className="h-10 tabular" />
+                  <Input inputMode="numeric" value={v.stock_qty} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, stock_qty: e.target.value.replace(/\D/g, "") } : x)))} placeholder="0" className="h-10 tabular" />
+                  <Input inputMode="decimal" value={v.price} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} placeholder="Same" className="h-10 tabular" />
                   <button
                     type="button"
                     onClick={() => setVariants((vs) => vs.filter((_, j) => j !== i))}
@@ -264,15 +338,6 @@ export default function ProductNewPage() {
             <Field label="Brand" optional>
               <Input value={brand} onChange={(e) => setBrand(e.target.value)} />
             </Field>
-            <Field label="Category" optional>
-              <select
-                value={categoryId} onChange={(e) => setCategoryId(e.target.value)}
-                className="h-11 w-full rounded-md border border-line bg-surface px-3 text-base focus:border-champagne focus:outline-none focus:ring-2 focus:ring-champagne/40"
-              >
-                <option value="">No category</option>
-                {catData?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </Field>
             {modules.suppliers && (
               <Field label="Supplier" optional>
                 <select
@@ -291,7 +356,7 @@ export default function ProductNewPage() {
         )}
       </Card>
 
-      {error && <p className="text-sm text-danger">{error}</p>}
+      {error && <p className="rounded-md border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">{error}</p>}
 
       {/* Sticky save */}
       <div className="fixed inset-x-0 bottom-[calc(56px+env(safe-area-inset-bottom))] border-t border-line bg-surface/95 p-3 backdrop-blur md:bottom-0 md:pl-60">

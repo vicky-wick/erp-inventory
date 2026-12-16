@@ -7,10 +7,11 @@ import { formatMoney, parseMoneyToPaise } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input, Field } from "@/components/ui/input";
 import { Sheet } from "@/components/ui/sheet";
+import { CategoryChips } from "@/components/ui/category-chips";
 import { EmptyState } from "@/components/ui/states";
 import { Search, X, Plus, Minus, Check } from "lucide-react";
 import { cn } from "@/components/ui/button";
-import type { Product } from "@/types";
+import type { Product, Category } from "@/types";
 
 type Line = { product: Product; qty: number; unitPrice: number };
 
@@ -41,6 +42,7 @@ export default function SaleNewPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [categoryId, setCategoryId] = useState("");
   const [discount, setDiscount] = useState("");
   const [discountMode, setDiscountMode] = useState<"amount" | "percent">("amount");
   const [payment, setPayment] = useState<(typeof PAYMENTS)[number]["v"]>("cash");
@@ -54,10 +56,16 @@ export default function SaleNewPage() {
     return () => clearTimeout(t);
   }, [search]);
 
+  const { data: catData } = useQuery({
+    queryKey: ["categories", wid],
+    queryFn: () => get<{ categories: Category[] }>(`/workspaces/${wid}/categories`),
+    enabled: !!wid && searchOpen,
+  });
+
   const { data, isFetching } = useQuery({
-    queryKey: ["products-sale", wid, debounced],
+    queryKey: ["products-sale", wid, debounced, categoryId],
     queryFn: () => get<{ products: Product[] }>(
-      `/workspaces/${wid}/products?per_page=20${debounced ? `&search=${encodeURIComponent(debounced)}` : ""}`
+      `/workspaces/${wid}/products?per_page=50${debounced ? `&search=${encodeURIComponent(debounced)}` : ""}${categoryId ? `&category_id=${categoryId}` : ""}`
     ),
     enabled: !!wid && searchOpen,
   });
@@ -301,6 +309,7 @@ export default function SaleNewPage() {
             placeholder="Search products…" className="pl-9"
           />
         </div>
+        <CategoryChips categories={catData?.categories} value={categoryId} onChange={setCategoryId} className="mb-3" />
         {isFetching ? (
           <p className="py-8 text-center text-xs text-muted-foreground">Searching…</p>
         ) : !data || data.products.length === 0 ? (
@@ -322,7 +331,7 @@ export default function SaleNewPage() {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium">{p.name}</p>
                       <p className="tabular text-2xs text-muted-foreground">
-                        {formatMoney(p.selling_price, currency)} · {p.stock_qty} in stock
+                        {formatMoney(p.selling_price, currency)} · {p.stock_qty} in stock{p.category_name ? ` · ${p.category_name}` : ""}
                       </p>
                     </div>
                     {inCart ? (

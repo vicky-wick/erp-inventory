@@ -140,9 +140,19 @@ export default [
         stock_qty: intOrNull(v.stock_qty) ?? 0,
         min_stock: intOrNull(v.min_stock) ?? 0,
         attributes: Array.isArray(v.attributes) ? v.attributes : null,
-        variants: Array.isArray(v.variants) ? v.variants : null,
+        variants: Array.isArray(v.variants)
+          ? v.variants.filter((x) => isRecord(x) && typeof x.name === "string" && x.name.trim() !== "")
+          : null,
       };
     }, "Product name and selling price are required");
+
+    const variants = b.variants && b.variants.length ? b.variants : null;
+    if (variants) {
+      const names = variants.map((x) => String((x as Record<string, unknown>).name).trim().toLowerCase());
+      if (new Set(names).size !== names.length) throw badRequest("Two variants have the same name");
+      const skus = variants.map((x) => String((x as Record<string, unknown>).sku ?? "").trim()).filter(Boolean);
+      if (new Set(skus).size !== skus.length) throw badRequest("Two variants have the same SKU");
+    }
 
     return withTx({ userId: req.userId!, workspaceId: req.params.id }, async (tx) => {
       // SKU: auto-generate when not supplied
@@ -161,14 +171,15 @@ export default [
         const { rows } = await tx.query(`select create_product($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) as id`, [
           req.params.id, sku, b.name, b.brand, b.category_id, b.supplier_id,
           b.description, b.barcode, b.image_url, b.selling_price, b.purchase_price,
-          b.stock_qty, b.min_stock,
+          variants ? 0 : b.stock_qty, b.min_stock,
           b.attributes ? JSON.stringify(b.attributes) : null,
-          b.variants ? JSON.stringify(b.variants) : null,
+          variants ? JSON.stringify(variants) : null,
         ]);
         return { product_id: rows[0].id };
       } catch (err) {
         const pg = pgError(err);
-        if (pg?.code === DUPLICATE_SKU) throw conflict("This SKU is already used by another product");
+        if (pg?.code === DUPLICATE_SKU && pg.message.includes("product_variants_product_id_name")) throw conflict("Two variants have the same name");
+        if (pg?.code === DUPLICATE_SKU) throw conflict("This SKU is already used by another product or variant");
         if (pg?.code === "23503" && pg.message.includes("category")) throw badRequest("Selected category no longer exists");
         if (pg?.code === "23503" && pg.message.includes("supplier")) throw badRequest("Selected supplier no longer exists");
         throw err;

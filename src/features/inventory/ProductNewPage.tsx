@@ -248,20 +248,20 @@ export default function ProductNewPage() {
                 Add colour, size or style options. Each variant tracks its own stock. Leave SKU blank to auto-generate a random one.
               </p>
               {variants.length > 0 && (
-                <div className="grid grid-cols-[1fr_1fr_70px_80px_36px] gap-2 text-2xs font-medium text-muted-foreground">
+                <div className="hidden grid-cols-[1fr_1fr_70px_80px_36px] gap-2 text-2xs font-medium text-muted-foreground sm:grid">
                   <span>Name</span><span>SKU</span><span>Qty</span><span>Price</span><span />
                 </div>
               )}
               {variants.map((v, i) => (
-                <div key={i} className="grid grid-cols-[1fr_1fr_70px_80px_36px] gap-2">
-                  <Input value={v.name} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="e.g. Red" className="h-10" />
-                  <Input value={v.sku} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, sku: e.target.value.toUpperCase() } : x)))} placeholder="Auto" className="h-10 tabular" />
-                  <Input inputMode="numeric" value={v.stock_qty} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, stock_qty: e.target.value.replace(/\D/g, "") } : x)))} placeholder="0" className="h-10 tabular" />
-                  <Input inputMode="decimal" value={v.price} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} placeholder="Same" className="h-10 tabular" />
+                <div key={i} className="grid grid-cols-[1fr_1fr_1fr_40px] gap-2 rounded-md border border-line bg-background-2/40 p-2 sm:grid-cols-[1fr_1fr_70px_80px_36px] sm:border-0 sm:bg-transparent sm:p-0">
+                  <Input value={v.name} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} placeholder="Variant name, e.g. Red" className="col-span-3 h-10 sm:col-span-1" />
+                  <Input value={v.sku} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, sku: e.target.value.toUpperCase() } : x)))} placeholder="SKU (auto)" aria-label="SKU" className="order-3 h-10 tabular sm:order-none" />
+                  <Input inputMode="numeric" value={v.stock_qty} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, stock_qty: e.target.value.replace(/\D/g, "") } : x)))} placeholder="Qty" aria-label="Quantity" className="order-3 h-10 tabular sm:order-none" />
+                  <Input inputMode="decimal" value={v.price} onChange={(e) => setVariants((vs) => vs.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} placeholder="Price" aria-label="Price override" className="order-3 h-10 tabular sm:order-none" />
                   <button
                     type="button"
                     onClick={() => setVariants((vs) => vs.filter((_, j) => j !== i))}
-                    className="flex h-10 items-center justify-center rounded-md border border-line text-danger"
+                    className="order-2 flex h-10 items-center justify-center rounded-md border border-line bg-surface text-danger sm:order-none"
                     aria-label="Remove variant"
                   >
                     <Trash2 size={15} />
